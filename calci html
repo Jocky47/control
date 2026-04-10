@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phone Style Calculator</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      height: 100vh;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at top, #1f2937, #020617);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial;
+      color: #fff;
+    }
+
+    .wrapper {
+      display: flex;
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .calculator {
+      width: 320px;
+      border-radius: 28px;
+      padding: 18px;
+      background: linear-gradient(145deg, #0b1220, #020617);
+      box-shadow: 0 20px 50px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.05);
+    }
+
+    .display {
+      height: 110px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: flex-end;
+      padding: 12px;
+      border-radius: 16px;
+      background: #020617;
+      overflow: hidden;
+    }
+
+    .history-text {
+      font-size: 14px;
+      opacity: .6;
+      min-height: 20px;
+      word-break: break-all;
+    }
+
+    .result {
+      font-size: 40px;
+      font-weight: 600;
+      word-break: break-all;
+    }
+
+    .keys {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    button {
+      height: 64px;
+      border: none;
+      border-radius: 16px;
+      font-size: 20px;
+      cursor: pointer;
+      transition: transform .08s ease, filter .15s;
+      color: #fff;
+      background: #111827;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+    }
+
+    button:active { transform: scale(.96); }
+
+    .op { background: #f59e0b; color: #020617; font-weight: 700; }
+    .eq { background: #22c55e; color: #020617; font-weight: 700; grid-column: span 2; }
+    .func { background: #374151; }
+    .zero { grid-column: span 2; }
+
+    .history-panel {
+      width: 220px;
+      border-radius: 20px;
+      padding: 14px;
+      background: #020617;
+      box-shadow: 0 10px 30px rgba(0,0,0,.5);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .history-panel h3 {
+      margin: 0 0 10px;
+      font-size: 16px;
+      opacity: .8;
+    }
+
+    .history-list {
+      flex: 1;
+      overflow-y: auto;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .history-item {
+      padding: 6px 8px;
+      border-radius: 10px;
+      margin-bottom: 6px;
+      background: #111827;
+      cursor: pointer;
+    }
+
+    .history-item:hover {
+      background: #1f2937;
+    }
+
+    .clear-history {
+      margin-top: 10px;
+      height: 40px;
+      border-radius: 10px;
+      background: #ef4444;
+      font-size: 14px;
+    }
+
+    @media (max-width: 600px) {
+      .wrapper { flex-direction: column; align-items: center; }
+      .history-panel { width: 320px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="calculator">
+      <div class="display">
+        <div id="historyText" class="history-text"></div>
+        <div id="result" class="result">0</div>
+      </div>
+      <div class="keys">
+        <button class="func" data-action="clear">AC</button>
+        <button class="func" data-action="sign">+/-</button>
+        <button class="func" data-action="percent">%</button>
+        <button class="op" data-action="operator">÷</button>
+
+        <button data-number>7</button>
+        <button data-number>8</button>
+        <button data-number>9</button>
+        <button class="op" data-action="operator">×</button>
+
+        <button data-number>4</button>
+        <button data-number>5</button>
+        <button data-number>6</button>
+        <button class="op" data-action="operator">−</button>
+
+        <button data-number>1</button>
+        <button data-number>2</button>
+        <button data-number>3</button>
+        <button class="op" data-action="operator">+</button>
+
+        <button class="zero" data-number>0</button>
+        <button data-action="decimal">.</button>
+        <button class="eq" data-action="equals">=</button>
+      </div>
+    </div>
+
+    <div class="history-panel">
+      <h3>History</h3>
+      <div id="historyList" class="history-list"></div>
+      <button class="clear-history" id="clearHistory">Clear History</button>
+    </div>
+  </div>
+
+  <script>
+    const resultEl = document.getElementById('result');
+    const historyText = document.getElementById('historyText');
+    const keys = document.querySelector('.keys');
+    const historyList = document.getElementById('historyList');
+    const clearHistoryBtn = document.getElementById('clearHistory');
+
+    let current = '0';
+    let previous = '';
+    let operator = null;
+    let shouldReset = false;
+    let history = [];
+
+    function updateDisplay() {
+      resultEl.textContent = current;
+      historyText.textContent = previous + (operator || '');
+    }
+
+    function renderHistory() {
+      historyList.innerHTML = '';
+      history.slice().reverse().forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'history-item';
+        div.textContent = item;
+        div.onclick = () => {
+          const value = item.split('=')[1].trim();
+          current = value;
+          updateDisplay();
+        };
+        historyList.appendChild(div);
+      });
+    }
+
+    function inputNumber(num) {
+      if (current === '0' || shouldReset) {
+        current = num;
+        shouldReset = false;
+      } else {
+        current += num;
+      }
+    }
+
+    function inputDecimal() {
+      if (shouldReset) current = '0';
+      if (!current.includes('.')) current += '.';
+      shouldReset = false;
+    }
+
+    function setOperator(op) {
+      if (operator !== null) calculate();
+      previous = current;
+      operator = op;
+      shouldReset = true;
+    }
+
+    function calculate() {
+      if (!operator || shouldReset) return;
+      const a = parseFloat(previous);
+      const b = parseFloat(current);
+      let res = 0;
+
+      switch (operator) {
+        case '+': res = a + b; break;
+        case '−': res = a - b; break;
+        case '×': res = a * b; break;
+        case '÷': res = b === 0 ? 'Error' : a / b; break;
+      }
+
+      const record = `${previous} ${operator} ${current} = ${res}`;
+      history.push(record);
+      renderHistory();
+
+      current = String(res);
+      operator = null;
+      previous = '';
+      shouldReset = true;
+    }
+
+    function clearAll() {
+      current = '0';
+      previous = '';
+      operator = null;
+    }
+
+    function toggleSign() {
+      current = String(parseFloat(current) * -1);
+    }
+
+    function percent() {
+      current = String(parseFloat(current) / 100);
+    }
+
+    keys.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+
+      if (btn.dataset.number !== undefined) {
+        inputNumber(btn.textContent);
+      }
+
+      const action = btn.dataset.action;
+      if (!action) return updateDisplay();
+
+      switch (action) {
+        case 'decimal': inputDecimal(); break;
+        case 'operator': setOperator(btn.textContent); break;
+        case 'equals': calculate(); break;
+        case 'clear': clearAll(); break;
+        case 'sign': toggleSign(); break;
+        case 'percent': percent(); break;
+      }
+
+      updateDisplay();
+    });
+
+    clearHistoryBtn.onclick = () => {
+      history = [];
+      renderHistory();
+    };
+
+    window.addEventListener('keydown', e => {
+      if (/\d/.test(e.key)) inputNumber(e.key);
+      if (e.key === '.') inputDecimal();
+      if (e.key === '+') setOperator('+');
+      if (e.key === '-') setOperator('−');
+      if (e.key === '*') setOperator('×');
+      if (e.key === '/') setOperator('÷');
+      if (e.key === 'Enter') calculate();
+      if (e.key === 'Escape') clearAll();
+      updateDisplay();
+    });
+
+    updateDisplay();
+  </script>
+</body>
+</html>
